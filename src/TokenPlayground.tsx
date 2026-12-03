@@ -27,15 +27,8 @@ function showPiece(piece: string) {
   return piece.replaceAll(" ", "␣");
 }
 
-type Progress = {
-  reorderNote: string | null;
-  pickedNote: string | null;
-  mathsNote: string | null;
-  calcDone: boolean;
-};
-
 /** The walkthrough, written from the reader's own sentence. */
-function walkthrough(tokenizer: Tiktoken, ids: number[], rows: number[], progress: Progress): GuideStep[] {
+function walkthrough(tokenizer: Tiktoken, ids: number[], rows: number[]): GuideStep[] {
   const pieces = ids.map((id) => tokenizer.decode([id]));
   const show = (id: number) => `“${showPiece(tokenizer.decode([id]))}”`;
   // A letters-only piece glued to the previous piece means one word was split.
@@ -48,19 +41,11 @@ function walkthrough(tokenizer: Tiktoken, ids: number[], rows: number[], progres
     while (end + 1 < pieces.length && /^\p{L}+$/u.test(pieces[end + 1])) end += 1;
     parts = pieces.slice(start, end + 1);
   }
-  const splitWord = parts.join("").trim();
 
   const steps: GuideStep[] = [
     {
       text: `Your sentence became ${ids.length} ${ids.length === 1 ? "token" : "tokens"}. A token is a chunk of text the model treats as one unit, and each coloured underline marks one.`,
       focus: "sentence",
-      task: {
-        text: "Make a typo: press New sentence and misspell a word (try “teh” or “catz”). Watch how it gets cut up.",
-        done: split > 0,
-        feedback: split > 0
-          ? `“${splitWord}” became ${parts.map((part) => part.trim()).join(" + ")}. GPT-2 has no single token for it, so it builds the word from smaller pieces it does know.`
-          : undefined,
-      },
     },
   ];
 
@@ -84,11 +69,6 @@ function walkthrough(tokenizer: Tiktoken, ids: number[], rows: number[], progres
     steps.push({
       text: "Does a word’s position change its token? Press Reorder words and drag a word to the very front, then move the first word into the middle. Watch which IDs change, and which stay the same.",
       focus: "reorder",
-      task: {
-        text: "Drag a word to the very front of the sentence.",
-        done: progress.reorderNote !== null,
-        feedback: progress.reorderNote ?? undefined,
-      },
     });
   }
 
@@ -120,31 +100,14 @@ function walkthrough(tokenizer: Tiktoken, ids: number[], rows: number[], progres
     {
       text: "So what does each number mean? Nothing you could name on its own: there is no “plural” number or “animal” number. Meaning is spread across all 768 and shows up in where the whole vector points. Tokens used in similar ways point in similar directions, so check “Closest in meaning” in the card.",
       focus: "detail",
-      task: {
-        text: "Click a different word in the table and compare its closest tokens.",
-        done: progress.pickedNote !== null,
-        feedback: progress.pickedNote ?? undefined,
-      },
     },
     {
       text: "Because meaning lives in directions, you can do maths with whole vectors. Open Vector maths and try king − man + woman: the result points closest to “queen”.",
       focus: "tabs",
-      task: {
-        text: "Open Vector maths and add or subtract at least two words (or click an example).",
-        done: progress.mathsNote !== null,
-        feedback: progress.mathsNote ?? undefined,
-      },
     },
     {
-      text: "The model doesn’t do anything clever here: it just adds and subtracts the numbers, one column at a time. Check it yourself.",
+      text: "The model doesn’t do anything clever here: it just adds and subtracts the numbers, one column at a time. Press Let me calculate in Vector maths to work out the result yourself with the calculator.",
       focus: "tabs",
-      task: {
-        text: "In Vector maths, press Let me calculate and work out the 4 result numbers with the calculator.",
-        done: progress.calcDone,
-        feedback: progress.calcDone
-          ? "All four right. GPT-2 does exactly this, just across 768 numbers instead of 4."
-          : undefined,
-      },
     },
     {
       text: "Click any token to see which tokens sit closest to it. One gap remains: the same word gets the same vector wherever it sits, so real models also add a position vector to tell word order apart.",
@@ -173,12 +136,10 @@ export function TokenPlayground({ guideStep, setGuide, setGuideStep, setSentence
   const [terms, setTerms] = useState<Term[]>([]);
   const [extra, setExtra] = useState("");
   const [extraError, setExtraError] = useState<string | null>(null);
-  const [reorderNote, setReorderNote] = useState<string | null>(null);
-  const [pickedNote, setPickedNote] = useState<string | null>(null);
   const [calcMode, setCalcMode] = useState(false);
   const [calcAnswers, setCalcAnswers] = useState<string[]>(["", "", "", ""]);
   const [calcFocus, setCalcFocus] = useState<number | null>(null);
-  // "New sentence" from a task step returns to that step once the new sentence is in.
+  // "New sentence" mid-walkthrough returns to that step once the new sentence is in.
   const resumeStep = useRef<number | null>(null);
   const lastOriginal = useRef("");
 
@@ -230,22 +191,13 @@ export function TokenPlayground({ guideStep, setGuide, setGuideStep, setSentence
     [result, calcAnswers, terms, embeddings],
   );
   const calcDone = calcChecks.length === 4 && calcChecks.every((check) => check.ok === true);
-  const [calcDoneOnce, setCalcDoneOnce] = useState(false);
-  useEffect(() => {
-    if (calcDone) setCalcDoneOnce(true);
-  }, [calcDone]);
-
-  const mathsNote =
-    tokenizer && result && terms.length >= 2
-      ? `${terms.map((t, i) => `${i === 0 ? (t.sign < 0 ? "−" : "") : t.sign < 0 ? " − " : " + "}${tokenizer.decode([t.id]).trim()}`).join("")} lands closest to “${tokenizer.decode([result.closest[0]]).trim()}”. The answer comes purely from adding and subtracting numbers.`
-      : null;
 
   const steps = useMemo(
     () =>
       tokenizer && ids.length
-        ? walkthrough(tokenizer, ids, rows, { reorderNote, pickedNote, mathsNote, calcDone: calcDoneOnce })
+        ? walkthrough(tokenizer, ids, rows)
         : null,
-    [tokenizer, ids, rows, reorderNote, pickedNote, mathsNote, calcDoneOnce],
+    [tokenizer, ids, rows],
   );
   const step = steps?.[Math.min(guideStep, steps.length - 1)];
 
@@ -254,7 +206,7 @@ export function TokenPlayground({ guideStep, setGuide, setGuideStep, setSentence
       setGuide(PROMPT);
       return;
     }
-    // Same sentence (reordered, or a task ticked): stay put. A new sentence starts over, unless resuming.
+    // Same sentence (e.g. reordered): stay put. A new sentence starts over, unless resuming.
     const fresh = original !== lastOriginal.current;
     lastOriginal.current = original;
     setGuide({ steps }, !fresh);
@@ -302,10 +254,8 @@ export function TokenPlayground({ guideStep, setGuide, setGuideStep, setSentence
 
   function pickByHand(id: number) {
     setSelected(id);
-    if (!tokenizer || !embeddings || id === ids[0]) return;
-    const near = embeddings.nearest(embeddings.vector(id), new Set([id]), 3).map((n) => `“${tokenizer.decode([n]).trim()}”`);
-    setPickedNote(`Closest to “${tokenizer.decode([id]).trim()}”: ${near.join(", ")}. Tokens used in similar ways end up with similar vectors.`);
   }
+
 
   function addTerm(id: number, sign: 1 | -1 = 1) {
     setTerms((current) => (current.length >= MAX_TERMS ? current : [...current, { id, sign }]));
@@ -410,15 +360,7 @@ export function TokenPlayground({ guideStep, setGuide, setGuideStep, setSentence
           key={original}
           tokenizer={tokenizer}
           original={original}
-          onChange={(text, changed) => {
-            setSentence(text);
-            if (changed.length) {
-              const c = changed[0];
-              setReorderNote(
-                `“${c.word}” went from ${c.from.join("·")} to ${c.to.join("·")}${changed.length > 1 ? `, and “${changed[1].word}” changed too` : ""}. Only the space in front of a word changed, not its meaning, but that’s enough for a new token.`,
-              );
-            }
-          }}
+          onChange={(text) => setSentence(text)}
         />
       )}
 
