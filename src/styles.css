@@ -738,11 +738,19 @@ button.tp-sign:hover { background: #dbe7ff; }
 .ln-chunks button:hover { border-color: var(--navy); color: var(--navy); }
 .ln-chunks button[aria-selected="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
 .ln-stage { display: grid; gap: 6px; animation: ln-in 0.3s ease; }
-.ln-bars { width: 100%; max-height: 170px; }
+.ln-bars { width: 100%; max-height: 200px; }
 .ln-zero { stroke: var(--ink); stroke-width: 1.5; }
 .ln-axis { font-size: 10px; fill: #6b6b5e; text-anchor: end; }
-.ln-bar { fill: var(--navy); }
-.ln-bar.neg { fill: var(--red); }
+.ln-figure { margin: 0; display: grid; gap: 2px; }
+.ln-caption { font-size: 0.82rem; font-weight: 600; color: var(--ink); text-align: center; }
+.ln-floor { fill: #f2e3d6; }
+.ln-front.pos { fill: #0f5499; }
+.ln-top.pos { fill: #5b8fcc; }
+.ln-side.pos { fill: #0a3a6b; }
+.ln-front.neg { fill: #990f3d; }
+.ln-top.neg { fill: #cc5a7d; }
+.ln-side.neg { fill: #66092a; }
+.ln-name { font-size: 10px; text-anchor: middle; fill: #807973; }
 .ln-ghost { fill: none; stroke: #9a9a8f; stroke-width: 1.2; stroke-dasharray: 3 2; }
 .ln-band { fill: rgba(26, 163, 106, 0.16); }
 .ln-value { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; text-anchor: middle; fill: var(--ink); }
@@ -1131,4 +1139,16 @@ input[type="range"] { width: min(100%, 220px); accent-color: var(--blue); }
 .tp-calc-feedback { font-size: 0.78rem; color: #55554b; }
 @container (max-width: 520px) {
   .tp-maths.with-calc { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Shorter laptop screens: give the step card more height and slightly smaller text. */
+@media (min-width: 821px) and (max-height: 820px) {
+  .explainer { top: 13%; height: 74%; }
+  .explainer-text { font-size: 1rem; line-height: 1.5; }
+  .try { font-size: 0.82rem; }
+}
+@media (max-width: 820px) {
+  .explainer { top: 62%; height: 29%; }
+  .explainer-text { font-size: 0.88rem; line-height: 1.4; }
+  .try { padding: 6px 9px; font-size: 0.78rem; }
 }

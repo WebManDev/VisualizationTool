@@ -23,7 +23,7 @@ function texts(x: number[], ln: ReturnType<typeof layerNorm>, tried: Tried, gamm
   const flat = ln.variance < 1e-9;
   return [
     {
-      text: "These are one token’s numbers. Change any of them in the boxes above: layer norm will tidy them up one small step at a time.",
+      text: "Layer norm keeps each token’s numbers in a steady, predictable range before they go into attention and the MLP. Without it, the numbers can grow huge or shrink toward zero as they pass through layer after layer, so training becomes unstable and the model can stop learning or even blow up. The four blocks are one token’s numbers. Change them above and watch layer norm tidy them up, one small step at a time.",
       task: {
         text: "Change one of the four numbers, or make one much bigger than the rest.",
         done: tried.changed,
@@ -70,63 +70,83 @@ function texts(x: number[], ln: ReturnType<typeof layerNorm>, tried: Tried, gamm
   ];
 }
 
+/** Depth of the 3D blocks: how far the top and side faces lean back and up. */
+const DX = 12;
+const DY = -8;
+
 function Bars({
   values,
   ghost,
   meanLine,
   band,
+  caption,
 }: {
   values: number[];
   ghost?: number[];
   meanLine?: number;
   band?: number;
+  caption: string;
 }) {
   const reach = Math.max(1, ...values.map(Math.abs), ...(ghost ?? []).map(Math.abs), Math.abs(meanLine ?? 0), band ?? 0) * 1.15;
-  const y = (value: number) => 70 - (value / reach) * 62;
+  const y = (value: number) => 78 - (value / reach) * 62;
   const slot = 360 / values.length;
+  const y0 = y(0);
+  const w = 30;
   return (
-    <svg className="ln-bars" viewBox="0 0 480 150" role="img" aria-label={`Bars: ${values.map(num).join(", ")}`}>
-      {band !== undefined && <rect className="ln-band" x="30" width="360" y={y(band)} height={y(-band) - y(band)} />}
-      <line className="ln-zero" x1="30" x2="390" y1={y(0)} y2={y(0)} />
-      <text className="ln-axis" x="24" y={y(0) + 4}>
-        0
-      </text>
-      {values.map((value, i) => {
-        const cx = 30 + slot * (i + 0.5);
-        const top = Math.min(y(0), y(value));
-        return (
-          <g key={i}>
-            {ghost && (
-              <rect
-                className="ln-ghost"
-                x={cx - 18}
-                width="36"
-                y={Math.min(y(0), y(ghost[i]))}
-                height={Math.max(1, Math.abs(y(ghost[i]) - y(0)))}
+    <figure className="ln-figure">
+      <figcaption className="ln-caption">{caption}</figcaption>
+      <svg className="ln-bars" viewBox="0 0 480 172" role="img" aria-label={`${caption}: ${values.map(num).join(", ")}`}>
+        {band !== undefined && <rect className="ln-band" x="30" width="360" y={y(band)} height={y(-band) - y(band)} />}
+        {/* The floor the blocks stand on, at 0. */}
+        <polygon className="ln-floor" points={`30,${y0} ${30 + DX},${y0 + DY} ${390 + DX},${y0 + DY} 390,${y0}`} />
+        <line className="ln-zero" x1="30" x2="390" y1={y0} y2={y0} />
+        <text className="ln-axis" x="24" y={y0 + 4}>
+          0
+        </text>
+        {values.map((value, i) => {
+          const x = 30 + slot * (i + 0.5) - w / 2;
+          const top = Math.min(y0, y(value));
+          const bottom = Math.max(y0, y(value), top + 1.5);
+          const tone = value < 0 ? "neg" : "pos";
+          return (
+            <g key={i}>
+              {ghost && (
+                <rect
+                  className="ln-ghost"
+                  x={x - 3}
+                  width={w + 6}
+                  y={Math.min(y0, y(ghost[i]))}
+                  height={Math.max(1, Math.abs(y(ghost[i]) - y0))}
+                />
+              )}
+              <polygon
+                className={`ln-side ${tone}`}
+                points={`${x + w},${top} ${x + w + DX},${top + DY} ${x + w + DX},${bottom + DY} ${x + w},${bottom}`}
               />
-            )}
-            <rect
-              className={value < 0 ? "ln-bar neg" : "ln-bar"}
-              x={cx - 14}
-              width="28"
-              y={top}
-              height={Math.max(1.5, Math.abs(y(value) - y(0)))}
-            />
-            <text className="ln-value" x={cx} y="146">
-              {num(value)}
+              <rect className={`ln-front ${tone}`} x={x} width={w} y={top} height={bottom - top} />
+              <polygon
+                className={`ln-top ${tone}`}
+                points={`${x},${top} ${x + DX},${top + DY} ${x + w + DX},${top + DY} ${x + w},${top}`}
+              />
+              <text className="ln-value" x={x + w / 2 + DX / 2} y="152">
+                {num(value)}
+              </text>
+              <text className="ln-name" x={x + w / 2 + DX / 2} y="167">
+                number {i + 1}
+              </text>
+            </g>
+          );
+        })}
+        {meanLine !== undefined && (
+          <>
+            <line className="ln-mean" x1="30" x2="396" y1={y(meanLine)} y2={y(meanLine)} />
+            <text className="ln-mean-label" x="402" y={y(meanLine) + 4}>
+              average {num(meanLine)}
             </text>
-          </g>
-        );
-      })}
-      {meanLine !== undefined && (
-        <>
-          <line className="ln-mean" x1="30" x2="390" y1={y(meanLine)} y2={y(meanLine)} />
-          <text className="ln-mean-label" x="396" y={y(meanLine) + 4}>
-            average {num(meanLine)}
-          </text>
-        </>
-      )}
-    </svg>
+          </>
+        )}
+      </svg>
+    </figure>
   );
 }
 
@@ -190,11 +210,11 @@ export function NormSteps({ guideStep, setGuide, setGuideStep }: LessonProps) {
       </div>
 
       <div className="ln-stage" key={step}>
-        {step === 0 && <Bars values={x} />}
+        {step === 0 && <Bars values={x} caption="One token’s 4 numbers. Each block is one number." />}
 
         {step === 1 && (
           <>
-            <Bars values={x} meanLine={ln.mean} />
+            <Bars values={x} meanLine={ln.mean} caption="The same numbers, with their average as a dashed line" />
             <p className="ln-calc">
               ({x.map(num).join(" + ")}) ÷ {x.length} = <b>{num(ln.mean)}</b>
             </p>
@@ -203,7 +223,7 @@ export function NormSteps({ guideStep, setGuide, setGuideStep }: LessonProps) {
 
         {step === 2 && (
           <>
-            <Bars values={ln.centered} ghost={x} />
+            <Bars values={ln.centered} ghost={x} caption="Each number minus the average (outlines show the originals)" />
             <p className="ln-calc">
               {x.map((value, i) => (
                 <span key={i}>
@@ -216,7 +236,7 @@ export function NormSteps({ guideStep, setGuide, setGuideStep }: LessonProps) {
 
         {step === 3 && (
           <>
-            <Bars values={ln.centered} band={ln.std} />
+            <Bars values={ln.centered} band={ln.std} caption="The centred numbers. The shaded band is one σ above and below 0." />
             <p className="ln-calc">
               <span>square each: {squares.map(num).join(", ")}</span>
               <span>average: {num(ln.variance)}</span>
@@ -229,7 +249,7 @@ export function NormSteps({ guideStep, setGuide, setGuideStep }: LessonProps) {
 
         {step === 4 && (
           <>
-            <Bars values={ln.normalized} band={1} ghost={ln.centered} />
+            <Bars values={ln.normalized} band={1} ghost={ln.centered} caption="Each centred number divided by σ (outlines show before)" />
             <p className="ln-calc">
               {ln.centered.map((value, i) => (
                 <span key={i}>
@@ -257,7 +277,7 @@ export function NormSteps({ guideStep, setGuide, setGuideStep }: LessonProps) {
 
         {step === 5 && (
           <>
-            <Bars values={ln.scaled} ghost={ln.normalized} />
+            <Bars values={ln.scaled} ghost={ln.normalized} caption="After stretching by γ and shifting by β (outlines show before)" />
             <div className="ln-dials">
               <label>
                 <span>
@@ -294,7 +314,7 @@ export function NormSteps({ guideStep, setGuide, setGuideStep }: LessonProps) {
               ε is a tiny number (0.00001) so the maths never divides by zero, which would happen if all of a token’s numbers
               were equal.
             </p>
-            <Bars values={ln.scaled} />
+            <Bars values={ln.scaled} caption="Your token’s numbers after layer norm" />
           </div>
         )}
       </div>
