@@ -38,3 +38,9 @@ export function idStyle(id: number): CSSProperties {
 
 export const VALUE_GRADIENT = `linear-gradient(90deg, rgb(${NEGATIVE}), rgb(${NEUTRAL}), rgb(${POSITIVE}))`;
 export const ID_GRADIENT = `linear-gradient(90deg, rgb(${ID_LOW}), rgb(${ID_HIGH}))`;
+
+/** Same blue/red diverging scale, but full strength at `range`, for blocks whose numbers aren't embedding-sized. */
+export function scaledFill(value: number, range: number): { fill: string; ink: string } {
+  const style = paint(mix(NEUTRAL, value >= 0 ? POSITIVE : NEGATIVE, Math.min(1, Math.abs(value) / (range || 1))));
+  return { fill: String(style.background), ink: String(style.color) };
+}

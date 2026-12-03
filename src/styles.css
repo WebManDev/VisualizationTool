@@ -1152,3 +1152,25 @@ input[type="range"] { width: min(100%, 220px); accent-color: var(--blue); }
   .explainer-text { font-size: 0.88rem; line-height: 1.4; }
   .try { padding: 6px 9px; font-size: 0.78rem; }
 }
+
+/* Layer norm as 3D blocks (bbycroft-style) */
+.lns { width: 100%; height: auto; overflow: visible; }
+.lns-block { opacity: 0.42; transition: opacity 0.3s; }
+.lns-block.on { opacity: 1; }
+.lns-face.top { fill: #d9cfc6; }
+.lns-face.side { fill: #b9ada3; }
+.lns-cell { stroke: rgba(51, 48, 46, 0.25); stroke-width: 0.6; }
+.lns-cell.hot { stroke: var(--coral); stroke-width: 1.6; }
+.lns-focus { fill: none; stroke: var(--coral); stroke-width: 2; }
+.lns-num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px; text-anchor: middle; }
+.lns-rowlabel { font-size: 13px; text-anchor: end; fill: #66605c; }
+.lns-rowlabel.hot { fill: var(--coral); font-weight: 700; }
+.lns-tag rect { fill: #1a1817; }
+.lns-tag text { font-size: 13px; text-anchor: middle; fill: #fff; }
+.lns-caption { font-size: 11px; text-anchor: middle; fill: #55504c; }
+.lns-token { font-size: 11px; text-anchor: middle; fill: #807973; }
+.lns-op { font-size: 18px; text-anchor: middle; fill: #807973; }
+.lns-token.you { fill: var(--coral); font-weight: 700; }
+.lns-arrow { fill: none; stroke: #c9bdb2; stroke-width: 2; }
+.lns-arrow.on { stroke: #9a8fe0; stroke-width: 2.5; }
+#lns-head path { fill: #b3a9e8; }
