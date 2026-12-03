@@ -16,8 +16,6 @@ import { TokenPlayground } from "./TokenPlayground";
 export type LessonProps = {
   token: number;
   setToken: (index: number) => void;
-  guess: string;
-  setGuess: (value: string) => void;
   go: (id: string) => void;
   pipe?: string;
   guideStep: number;
@@ -31,7 +29,6 @@ export type LessonProps = {
 const PEN = ["#e23b3b", "#2f6bff", "#1aa36a", "#7a3ff0"];
 
 export const STAGES: Record<string, (props: LessonProps) => ReactElement> = {
-  problem: Problem,
   map: Map,
   tokens: TokenPlayground,
   norm: NormSteps,
@@ -184,29 +181,6 @@ function Pipeline({
       </div>
       {children}
     </div>
-  );
-}
-
-function Problem({ guess, setGuess, pipe = "tokens" }: LessonProps) {
-  return (
-    <Pipeline active={pipe}>
-      <div className="sentence">
-        {CONTEXT.map((word) => (
-          <span key={word} className="chip">
-            {word}
-          </span>
-        ))}
-        <input
-          className="guess"
-          value={guess}
-          placeholder="?"
-          aria-label="Your guess for the next word"
-          autoComplete="off"
-          onChange={(event) => setGuess(event.target.value)}
-        />
-      </div>
-      <p className="eq">maximize log p(xₜ₊₁ | x₁…xₜ) over a neural parameterization</p>
-    </Pipeline>
   );
 }
 

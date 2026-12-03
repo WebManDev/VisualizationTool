@@ -24,38 +24,12 @@ export type Lesson = {
   narration: string;
   question: Question;
   /** A hands-on task for sections without their own walkthrough; App checks it. */
-  tryIt?: { text: string; check: "guess" | "token" | "toc" | "quiz"; feedback: string };
+  tryIt?: { text: string; check: "token" | "toc" | "quiz"; feedback: string };
+  /** Show the narration as one page instead of stepping through it sentence by sentence. */
+  onePage?: boolean;
 };
 
 export const LESSONS: Lesson[] = [
-  {
-    id: "problem",
-    group: "Intro",
-    label: "The problem",
-    pipe: "tokens",
-    title: "Autoregressive next-token prediction",
-    blurb:
-      "You already know neural nets map vectors → vectors. Language models cast “finish the sentence” as: given tokens x₁…xₜ, return a distribution p(xₜ₊₁ | x₁…xₜ). Transformers are one architecture for that conditional.",
-    concept: "p(next | context) via a stack of residual blocks — not a hand-written grammar.",
-    narration:
-      "Assume you know layers, activations, and training by gradient descent. The new question is how to encode a variable-length sequence so each position can depend on earlier ones. Autoregressive LMs answer that by predicting one next token at a time. Type a guess for “the cat sat on ____”; we will compare it to the model’s softmax at the end.",
-    tryIt: {
-      text: "Type your guess for the next word in the empty box. We’ll check it against the model at the end.",
-      check: "guess",
-      feedback: "Saved. Keep it in mind: the last section shows the model’s own guess.",
-    },
-    question: {
-      prompt: "An autoregressive LM’s training target is…",
-      options: [
-        { id: "next", label: "p(xₜ₊₁ | x₁…xₜ)" },
-        { id: "bag", label: "A bag-of-words class label" },
-        { id: "parse", label: "A full parse tree" },
-      ],
-      correct: "next",
-      reply: "Next-token conditionals. Everything else is architecture for that distribution.",
-      miss: "It is a next-token conditional, not a single sentence-level class.",
-    },
-  },
   {
     id: "map",
     group: "Intro",
@@ -63,15 +37,11 @@ export const LESSONS: Lesson[] = [
     pipe: "attn",
     title: "Decoder block, left → right",
     blurb:
-      "A GPT-style decoder is: embed → (LayerNorm → causal self-attention → residual → LayerNorm → MLP → residual)×N → unembed → softmax. This toy has N=1, d_model=4, one attention head. Same equations as a larger model.",
+      "A transformer reads your sentence as a list of tokens, turns each one into a list of numbers, and passes those numbers through a stack of identical blocks. Inside each block, attention lets every word pick up meaning from the words before it, and a small MLP then reworks each word on its own. At the very end, the model scores every word it knows, and the highest score becomes its guess for the next word.",
     concept: "Attention mixes across positions; the MLP mixes across channels at one position.",
     narration:
-      "Read the center strip left to right. Tokens become vectors. LayerNorm stabilizes them. Self-attention builds Q, K, V and a causal attention matrix, then mixes Values. A residual adds the pre-attention representation back. The MLP is a position-wise feed-forward net with another residual. Finally the last position’s vector is dotted with the vocabulary and softmaxed. Click a stage on the left map to zoom that column.",
-    tryIt: {
-      text: "Open the ≡ tab on the left and click any stage in the map to jump to it.",
-      check: "toc",
-      feedback: "That map is your shortcut: every stage links to its section.",
-    },
+      "A transformer reads your sentence as a list of tokens, turns each one into a list of numbers, and passes those numbers through a stack of identical blocks. Inside each block, attention lets every word pick up meaning from the words before it, and a small MLP then reworks each word on its own. At the very end, the model scores every word it knows, and the highest score becomes its guess for the next word.",
+    onePage: true,
     question: {
       prompt: "In a residual decoder block, attention’s job is primarily…",
       options: [
@@ -247,7 +217,7 @@ export const LESSONS: Lesson[] = [
       "Take the residual stream at the last position. Multiply by the unembedding U ∈ ℝ^{|V|×d} (often tied with Eᵀ). Softmax gives p(·|context). Sampling, top-k, and temperature act on these logits — we show the raw distribution.",
     concept: "logits = U h_T ;   p = softmax(logits)",
     narration:
-      "The final vector for “on” is scored against every vocab row. Mat aligns with the direction the block carved out, so it wins. Compare your opening guess. Real models stack dozens of identical blocks before this unembed — algebra per block matches what you just walked.",
+      "The final vector for “on” is scored against every vocab row. Mat aligns with the direction the block carved out, so it wins. Real models stack dozens of identical blocks before this unembed — algebra per block matches what you just walked.",
     tryIt: {
       text: "Open the Q tab and test yourself on where these probabilities come from.",
       check: "quiz",

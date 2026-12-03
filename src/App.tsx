@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LESSONS, type Guide, type Task } from "./lessons";
-import { VOCAB, predict } from "./model";
 import { STAGES } from "./Stages";
 
 type Panel = "toc" | "quiz" | null;
 
 /** Mini-map node for each lesson, in TOC order. Both columns share this order. */
 const MINI: Record<string, string> = {
-  problem: "x₁…xₜ → ?",
   map: "decoder block",
   tokens: "Tokens → E",
   norm: "LayerNorm",
@@ -27,7 +25,6 @@ function sentences(text: string) {
 export function App() {
   const [step, setStep] = useState(0);
   const [token, setToken] = useState(3);
-  const [guess, setGuess] = useState("");
   const [sentenceTokens, setSentenceTokens] = useState<string[] | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [popup, setPopup] = useState(false);
@@ -104,17 +101,18 @@ export function App() {
   useEffect(() => {
     if (!tryIt || tried.has(lesson.id)) return;
     const done =
-      (tryIt.check === "guess" && guess.trim() !== "") ||
       (tryIt.check === "token" && token !== tokenAtEntry.current) ||
       (tryIt.check === "toc" && panel === "toc") ||
       (tryIt.check === "quiz" && panel === "quiz");
     if (done) setTried(new Set([...tried, lesson.id]));
-  }, [tryIt, tried, lesson.id, guess, token, panel]);
+  }, [tryIt, tried, lesson.id, token, panel]);
 
   const simpleTask: Task | undefined = tryIt
     ? { text: tryIt.text, done: tried.has(lesson.id), feedback: tryIt.feedback }
     : undefined;
-  const steps = guide?.steps ?? sentences(lesson.narration).map((text) => ({ text, task: simpleTask }));
+  const steps =
+    guide?.steps ??
+    (lesson.onePage ? [lesson.narration] : sentences(lesson.narration)).map((text) => ({ text, task: simpleTask }));
 
   return (
     <main className={cover ? "frame on-cover" : "frame"}>
@@ -156,8 +154,6 @@ export function App() {
             key={lesson.id}
             token={token}
             setToken={setToken}
-            guess={guess}
-            setGuess={setGuess}
             go={goId}
             pipe={lesson.pipe}
             guideStep={guideStep}
@@ -296,10 +292,6 @@ export function App() {
         </div>
         <div className="quiz-why" aria-live="polite">
           {picked && <p>{picked === lesson.question.correct ? lesson.question.reply : lesson.question.miss}</p>}
-          {picked && lesson.id === "problem" && guess.trim() && (
-            <p>Saved “{guess.trim()}”. The model makes its own guess at the end.</p>
-          )}
-          {picked && lesson.id === "output" && <GuessNote guess={guess} />}
         </div>
       </aside>
     </main>
@@ -406,17 +398,19 @@ function Explainer({
             {steps[current].text}
           </p>
           {steps[current].task && <TryIt task={steps[current].task!} />}
-          <div className="explainer-nav">
-            <button type="button" disabled={current === 0} onClick={() => setStep(current - 1)}>
-              Back
-            </button>
-            <span>
-              {current + 1} of {steps.length}
-            </span>
-            <button type="button" disabled={current === last} onClick={() => setStep(current + 1)}>
-              Next
-            </button>
-          </div>
+          {steps.length > 1 && (
+            <div className="explainer-nav">
+              <button type="button" disabled={current === 0} onClick={() => setStep(current - 1)}>
+                Back
+              </button>
+              <span>
+                {current + 1} of {steps.length}
+              </span>
+              <button type="button" disabled={current === last} onClick={() => setStep(current + 1)}>
+                Next
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -430,27 +424,5 @@ function TryIt({ task }: { task: Task }) {
       <p>{task.text}</p>
       {task.done && task.feedback && <p className="try-feedback">{task.feedback}</p>}
     </div>
-  );
-}
-
-function GuessNote({ guess }: { guess: string }) {
-  const typed = guess.trim().toLowerCase();
-  const result = predict();
-  if (!typed) return <p>No opening guess yet. The model’s top word is still {result.best}.</p>;
-  if (typed === result.best) return <p>You guessed {typed}. That is the model’s top word too.</p>;
-  const known = VOCAB.find((word) => word === typed);
-  if (known) {
-    const share = (result.probs[VOCAB.indexOf(known)] * 100).toFixed(1);
-    return (
-      <p>
-        You guessed {typed}. The model gives it {share}% and prefers {result.best}.
-      </p>
-    );
-  }
-  return (
-    <p>
-      “{guess.trim()}” is outside this 8-word vocabulary. The model can only score {VOCAB.join(", ")}, and{" "}
-      {result.best} wins.
-    </p>
   );
 }
